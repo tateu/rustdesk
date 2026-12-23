@@ -21,15 +21,6 @@ const std::vector<std::string> parameters_white_list = {"--install", "--cm"};
 
 const wchar_t* getWindowClassName();
 
-// Refuse to activate the connection manager window while it is invisible. Otherwise SetFocus and
-// SetWindowPos calls made while it is being set up take focus from the app in use.
-static LRESULT CALLBACK BlockHiddenActivation(int code, WPARAM wparam, LPARAM lparam) {
-  if (code == HCBT_ACTIVATE && !::IsWindowVisible(reinterpret_cast<HWND>(wparam))) {
-    return 1;
-  }
-  return ::CallNextHookEx(nullptr, code, wparam, lparam);
-}
-
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command)
 {
@@ -187,9 +178,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     window_title = app_name + L" - Install";
   } else {
     window_title = app_name;
-  }
-  if (is_cm_page) {
-    ::SetWindowsHookExW(WH_CBT, BlockHiddenActivation, nullptr, ::GetCurrentThreadId());
   }
   if (!window.CreateAndShow(window_title, origin, size, !is_cm_page)) {
       return EXIT_FAILURE;

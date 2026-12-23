@@ -158,6 +158,13 @@ Win32Window::~Win32Window() {
   Destroy();
 }
 
+static void SetNoActivate(HWND window, bool no_activate) {
+  LONG_PTR style = GetWindowLongPtr(window, GWL_EXSTYLE);
+  SetWindowLongPtr(window, GWL_EXSTYLE,
+                   no_activate ? style | WS_EX_NOACTIVATE
+                               : style & ~static_cast<LONG_PTR>(WS_EX_NOACTIVATE));
+}
+
 bool Win32Window::CreateAndShow(const std::wstring& title,
                                 const Point& origin,
                                 const Size& size, bool showOnTaskBar) {
@@ -183,6 +190,10 @@ bool Win32Window::CreateAndShow(const std::wstring& title,
   }
 
   if (!showOnTaskBar) {
+    // The connection manager. SetFocus and SetWindowPos calls made while it is being set up would
+    // otherwise take focus from the app in use, even though it is hidden.
+    no_activate_while_hidden_ = true;
+    SetNoActivate(window, true);
     // hide from taskbar
     HRESULT hr;
     ITaskbarList* pTaskbarList;
@@ -271,6 +282,12 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
     }
+
+    case WM_SHOWWINDOW:
+      if (no_activate_while_hidden_) {
+        SetNoActivate(hwnd, wparam == FALSE);
+      }
+      break;
 
     case WM_ACTIVATE:
       if (child_content_ != nullptr) {

@@ -428,6 +428,7 @@ pub struct Connection<'a> {
     // by peer
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     show_my_cursor: bool,
+    mouse_used: bool,
     // by peer
     disable_clipboard: bool,
     // by peer
@@ -672,6 +673,7 @@ impl Connection<'_> {
             disable_keyboard: false,
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             show_my_cursor: false,
+            mouse_used: false,
             tx_input,
             video_ack_required: false,
             server_audit_conn: "".to_owned(),
@@ -2467,6 +2469,45 @@ impl Connection<'_> {
         }
     }
 
+    // Viewers move the mouse to a display's top-left corner when they open. Nobody asked for that
+    // move, so ignore it until the peer really uses the mouse.
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn is_opening_mouse_move(&mut self, me: &MouseEvent) -> bool {
+        if self.mouse_used {
+            return false;
+        }
+        if me.mask == crate::input::MOUSE_TYPE_MOVE
+            && super::display_service::get_sync_displays()
+                .iter()
+                .any(|d| d.x == me.x && d.y == me.y)
+        {
+            return true;
+        }
+        self.mouse_used = true;
+        false
+    }
+
+    // The viewer assumes its opening move worked; tell it where the mouse really is.
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    async fn send_current_cursor_pos(&mut self) {
+        let Some((x, y)) = crate::get_cursor_pos() else {
+            return;
+        };
+        let pos = CursorPosition {
+            x,
+            y,
+            ..Default::default()
+        };
+        #[cfg(target_os = "macos")]
+        if let Some(msg) = self.retina.on_cursor_pos(&pos, self.display_idx) {
+            self.send(msg).await;
+            return;
+        }
+        let mut msg = Message::new();
+        msg.set_cursor_position(pos);
+        self.send(msg).await;
+    }
+
     fn peer_keyboard_enabled(&self) -> bool {
         self.keyboard && !self.disable_keyboard
     }
@@ -3342,6 +3383,11 @@ impl Connection<'_> {
                 #[allow(unused_mut)]
                 Some(message::Union::MouseEvent(mut me)) => {
                     if self.is_authed_view_camera_conn() {
+                        return true;
+                    }
+                    #[cfg(any(target_os = "windows", target_os = "macos"))]
+                    if self.is_opening_mouse_move(&me) {
+                        self.send_current_cursor_pos().await;
                         return true;
                     }
                     #[cfg(target_os = "android")]
@@ -6779,9 +6825,14 @@ async fn start_ipc(
 fn try_activate_screen() {
     #[cfg(windows)]
     std::thread::spawn(|| {
+        let pos = crate::get_cursor_pos();
         mouse_move_relative(-6, -6);
         std::thread::sleep(std::time::Duration::from_millis(30));
         mouse_move_relative(6, 6);
+        // Relative moves are clipped at screen edges and scaled by pointer acceleration.
+        if let Some((x, y)) = pos {
+            crate::set_cursor_pos(x, y);
+        }
     });
 }
 

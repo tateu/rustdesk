@@ -89,6 +89,9 @@ class Win32Window {
 
   bool quit_on_close_ = false;
 
+  // Keep the window from being activated while it is hidden.
+  bool no_activate_while_hidden_ = false;
+
   // window handle for top level window.
   HWND window_handle_ = nullptr;
 
