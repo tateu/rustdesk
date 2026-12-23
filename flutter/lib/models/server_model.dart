@@ -234,14 +234,18 @@ class ServerModel with ChangeNotifier {
     final approveMode = await bind.mainGetOption(key: kOptionApproveMode);
     final numericOneTimePassword =
         await mainGetBoolOption(kOptionAllowNumericOneTimePassword);
-    /*
-    var hideCm = option2bool(
-        'allow-hide-cm', await bind.mainGetOption(key: 'allow-hide-cm'));
-    if (!(approveMode == 'password' &&
-        verificationMethod == kUsePermanentPassword)) {
-      hideCm = false;
+    // The connection manager process gets hideCm from the service at startup (main.dart);
+    // here it only backs the settings checkbox.
+    if (isDesktop && desktopType != DesktopType.cm) {
+      final hideCmOption = approveMode == 'password' &&
+          verificationMethod == kUsePermanentPassword &&
+          option2bool(
+              'allow-hide-cm', await bind.mainGetOption(key: 'allow-hide-cm'));
+      if (hideCm != hideCmOption) {
+        hideCm = hideCmOption;
+        update = true;
+      }
     }
-    */
     if (_approveMode != approveMode) {
       _approveMode = approveMode;
       update = true;
