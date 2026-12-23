@@ -332,12 +332,11 @@ showCmWindow({bool isStartup = false}) async {
 
 hideCmWindow({bool isStartup = false}) async {
   if (isStartup) {
-    WindowOptions windowOptions = getHiddenTitleBarWindowOptions(
-        size: kConnectionManagerWindowSizeClosedChat);
-    windowManager.setOpacity(0);
-    await windowManager.waitUntilReadyToShow(windowOptions, null);
+    // The window is created hidden and stays hidden: don't style, resize or minimize it,
+    // which can take focus from the app in use.
+    await windowManager.setOpacity(0);
+    await windowManager.waitUntilReadyToShow();
     bind.mainHideDock();
-    await windowManager.minimize();
     await windowManager.hide();
     _isCmReadyToShow = true;
   } else if (_isCmReadyToShow) {

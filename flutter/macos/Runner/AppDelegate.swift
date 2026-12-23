@@ -19,6 +19,9 @@ class AppDelegate: FlutterAppDelegate {
     
     override func applicationDidFinishLaunching(_ aNotification: Notification) {
         launched = true;
-        NSApplication.shared.activate(ignoringOtherApps: true);
+        // The connection manager activates itself if and when it shows its window.
+        if !CommandLine.arguments.contains("--cm") {
+            NSApplication.shared.activate(ignoringOtherApps: true);
+        }
     }
 }
